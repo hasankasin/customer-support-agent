@@ -1,0 +1,49 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: support_postgres
+    environment:
+      POSTGRES_USER: support
+      POSTGRES_PASSWORD: support
+      POSTGRES_DB: support
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+  
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: support_api
+    ports:
+      - "8000:8000"
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      DB_URL: postgresql://support:support@postgres:5432/support
+      LLM_MODEL: ${LLM_MODEL:-claude-3-5-sonnet-20241022}
+    volumes:
+      - ./src:/app/src
+    depends_on:
+      - postgres
+    command: uvicorn src.api.app:app --host 0.0.0.0 --port 8000 --reload
+  
+  ui:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: support_ui
+    ports:
+      - "8501:8501"
+    environment:
+      API_URL: http://api:8000
+    volumes:
+      - ./src:/app/src
+    depends_on:
+      - api
+    command: streamlit run src/api/ui.py --server.address=0.0.0.0
+
+volumes:
+  postgres_data:
